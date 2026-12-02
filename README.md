@@ -69,3 +69,9 @@ OnRtnDepthMarketData 里取 TSC 作为起点，投递命令后由 TD 线程在 R
     export CTP_PASS=<密码>
 
 前置/经纪商可用 CTP_TD_FRONT、CTP_MD_FRONT、CTP_BROKER 覆盖，见 include/types.h 的 load_cfg()。
+
+## 性能口径边界（重要）
+柜台接入部分**仅验证业务逻辑正确性**（登录/结算/报单/撤单/回报/对账/平今平昨），**不追求性能**。
+- SimNow 为仿真撮合，延迟无代表性；
+- 接入路径含命令字符串解析与事件队列，`tick→ReqOrderInsert` 117 µs 是架构开销证据，不是性能指标；
+- 性能数据只统计 MIRP 解析链路（软件层 1.72 µs/tick）。
