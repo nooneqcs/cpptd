@@ -1,4 +1,5 @@
 #include <cstdio>
+#include <cstdlib>
 #include <iostream>
 #include <string>
 #include <thread>
@@ -7,6 +8,7 @@
 
 #include "td_gateway.h"
 #include "md_feed.h"
+#include "mirp_feed.h"
 #include "lat_log.h"
 #include "log.h"
 
@@ -39,6 +41,28 @@ int main() {
 
     std::thread md_th([&md] { md.run(); });
     md_th.detach();
+
+    // 可选：用 pcap 回放的 MIRP 行情替代 CTP MD（MIRP_PCAP 环境变量）
+    ctp::MirpFeed mirp;
+    if (const char* pc = std::getenv("MIRP_PCAP")) {
+        int ino = std::getenv("MIRP_INO") ? std::atoi(std::getenv("MIRP_INO")) : 41;
+        double codec = std::getenv("MIRP_CODEC") ? std::atof(std::getenv("MIRP_CODEC")) : 0.0;
+        double tick  = std::getenv("MIRP_TICK")  ? std::atof(std::getenv("MIRP_TICK"))  : 1.0;
+        md.tick_cb = nullptr;                       // 屏蔽 CTP MD，避免双源混流
+        mirp.tick_cb = [&td](const ctp::TickMsg& t){
+            if (!td.ready()) return;
+            if (t.ask1 <= 0.0) return;
+            static bool fired=false; if(fired) return;
+            char buf[160];
+            std::snprintf(buf,sizeof(buf),"__tick_order %s %.2f %llu",t.inst.c_str(),t.ask1,t.tsc);
+            td.post_cmd(buf); fired=true;
+        };
+        std::thread([&mirp,&td,pc,ino,codec,tick]{
+            for (int k=0;k<300 && !td.ready();++k) std::this_thread::sleep_for(std::chrono::milliseconds(100));
+            ctp::log("MIRP: td.ready=%d start feed ino=%d", (int)td.ready(), ino);
+            mirp.run(pc, ino, codec, tick);
+        }).detach();
+    }
 
     td.order_cb = [](const std::string& i, double p, int v) { ctp::lat_g().mark_order(i, p, v); };
     td.rtn_cb   = [](const ctp::OrderRtn& o) { ctp::lat_g().mark_rtn(o); };

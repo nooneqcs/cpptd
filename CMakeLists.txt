@@ -21,14 +21,19 @@ set_target_properties(ctp_md PROPERTIES
     IMPORTED_LOCATION ${CTP_MD}/thostmduserapi_se.so)
 
 # 主程序：TD 主线程 + MD 线程同进程
+set(SMDP_DIR "$ENV{HOME}/smdp-gateway/src")
 add_executable(cpptd
     src/main.cpp
     src/log.cpp
     src/risk.cpp
     src/td_gateway.cpp
     src/md_feed.cpp
+    src/mirp_feed.cpp
+    ${SMDP_DIR}/decode.cpp ${SMDP_DIR}/vint.cpp ${SMDP_DIR}/mirp.cpp
+    ${SMDP_DIR}/delta.cpp ${SMDP_DIR}/book.cpp ${SMDP_DIR}/orderbook.cpp
 )
-target_include_directories(cpptd PRIVATE include ${CTP_TRADER} ${CTP_MD})
+target_include_directories(cpptd PRIVATE include ${SMDP_DIR} ${CTP_TRADER} ${CTP_MD})
+target_compile_options(cpptd PRIVATE -msse4.1)
 target_link_libraries(cpptd PRIVATE ctp_trader ctp_md)
 
 # 单元测试：不依赖 CTP SDK
